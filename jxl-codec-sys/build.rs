@@ -19,8 +19,11 @@ fn main() {
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo sets it"));
     let target_os = env::var("CARGO_CFG_TARGET_OS").expect("Cargo sets it");
     let target_env = env::var("CARGO_CFG_TARGET_ENV").expect("Cargo sets it");
+    // Rust's choice of MSVC's C runtime, or the static one the `static-crt`
+    // feature asks for.
     let crt_static = env::var("CARGO_CFG_TARGET_FEATURE")
-        .is_ok_and(|features| features.split(',').any(|f| f == "crt-static"));
+        .is_ok_and(|features| features.split(',').any(|f| f == "crt-static"))
+        || env::var_os("CARGO_FEATURE_STATIC_CRT").is_some();
 
     let mut config = cmake::Config::new(manifest.join("libjxl"));
     // A debug libjxl takes minutes to encode a page, so it is always built

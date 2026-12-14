@@ -136,6 +136,12 @@ doesn't build with MSVC's own compiler. libjxl is always built optimized,
 whatever the Rust profile, because a debug build takes minutes to encode a
 page. A clean build compiles about 200 C++ files.
 
+With MSVC, libjxl links the C runtime Rust does: the static one with
+`crt-static`, the dynamic one otherwise. Every static C++ library in a binary
+needs the same one, so where another uses the static runtime while Rust's is
+dynamic (CEF's wrapper from cef-dll-sys does), turn on the `static-crt`
+feature.
+
 CI builds and tests on Linux, macOS and Windows.
 
 ## libjxl

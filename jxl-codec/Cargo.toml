@@ -10,6 +10,10 @@ readme.workspace = true
 keywords.workspace = true
 categories = ["multimedia::images", "multimedia::encoding"]
 
+[features]
+# See jxl-codec-sys's.
+static-crt = ["jxl-codec-sys/static-crt"]
+
 [dependencies]
 jxl-codec-sys = { workspace = true }
 thiserror = { workspace = true }
