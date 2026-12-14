@@ -2,6 +2,7 @@
 
 [![crates.io](https://img.shields.io/crates/v/jxl-codec.svg)](https://crates.io/crates/jxl-codec)
 [![docs.rs](https://img.shields.io/docsrs/jxl-codec)](https://docs.rs/jxl-codec)
+[![CI](https://github.com/mayocream/jxl-codec/actions/workflows/ci.yml/badge.svg)](https://github.com/mayocream/jxl-codec/actions/workflows/ci.yml)
 
 JPEG XL encoding and decoding in Rust through
 [libjxl](https://github.com/libjxl/libjxl), the reference implementation,
@@ -20,7 +21,10 @@ cargo add jxl-codec
 ## Usage
 
 ```rust
-use jxl_codec::{EncodeOptions, Image, Layout, Quality, decode, distance_from_quality, encode};
+use jxl_codec::{
+    Channels, DecodeOptions, EncodeOptions, Image, Pixels, Quality, Samples, decode,
+    distance_from_quality, encode,
+};
 
 fn main() -> Result<(), jxl_codec::Error> {
     // A 2×2 RGBA image: rows top to bottom, channels interleaved.
@@ -28,60 +32,101 @@ fn main() -> Result<(), jxl_codec::Error> {
         255, 0, 0, 255, 0, 255, 0, 255, // red, green
         0, 0, 255, 255, 0, 0, 0, 0, // blue, transparent
     ];
-    let image = Image { width: 2, height: 2, layout: Layout::Rgba8, pixels: &rgba };
+    let image = Image::new(2, 2, Channels::Rgba, Samples::U8(&rgba));
 
     // Lossless: decoding gives back the same pixels.
-    let lossless = encode(&image, &EncodeOptions { effort: 7, quality: Quality::Lossless })?;
-    assert_eq!(decode(&lossless)?.pixels, rgba);
+    let lossless = EncodeOptions { quality: Quality::Lossless, ..EncodeOptions::default() };
+    let decoded = decode(&encode(&image, &lossless)?, &DecodeOptions::default())?;
+    assert_eq!(decoded.frames[0].pixels, Pixels::U8(rgba.to_vec()));
 
     // Lossy, at the distance libjxl maps a JPEG-like quality of 90 to.
     let quality = Quality::Distance(distance_from_quality(90.0));
-    let lossy = encode(&image, &EncodeOptions { effort: 7, quality })?;
-
-    let decoded = decode(&lossy)?;
-    println!(
-        "{}×{} {:?}, {} bytes of ICC profile",
-        decoded.width,
-        decoded.height,
-        decoded.layout,
-        decoded.icc_profile.as_ref().map_or(0, Vec::len),
-    );
+    let jxl = encode(&image, &EncodeOptions { quality, ..EncodeOptions::default() })?;
+    let decoded = decode(&jxl, &DecodeOptions::default())?;
+    println!("{}×{} {:?}", decoded.info.width, decoded.info.height, decoded.color.encoding);
     Ok(())
 }
 ```
 
-### Encoding
+### Samples and bit depths
 
-- **Input:** 8-bit sRGB pixels, gray, gray with alpha, RGB or RGBA, rows top to
-  bottom with no padding.
-- **`Quality::Lossless`** keeps every pixel. **`Quality::Distance(d)`** is a
+- An `Image` holds gray, gray with alpha, RGB or RGBA samples as `u8`, `u16`,
+  `f16` (from the `half` crate, re-exported) or `f32`, rows top to bottom with
+  no padding. Integers use their type's full range (a `u16` sample goes up to
+  65535); floats are nominally 0.0 to 1.0.
+- `Image::bit_depth` is what the file stores, such as 10 or 12 bits from
+  `u16` samples, or half floats from `f32` ones. `Image::new` takes the
+  samples' own.
+- Decoding gives the type that holds the file's bit depth, or the one
+  `DecodeOptions::sample_type` asks for.
+
+### Colour
+
+- `Image::color` is a `ColorEncoding` (sRGB, linear sRGB, Display P3, Rec. 2100
+  PQ or HLG, or any primaries, white point and transfer function) or an ICC
+  profile. `Image::new` takes sRGB.
+- Decoding gives the pixels in the image's own colour space, with its encoding
+  and an ICC profile that describe them. `DecodeOptions::color` converts to
+  another one with libjxl's colour management.
+
+### Quality
+
+- **`Quality::Lossless`** keeps every sample. **`Quality::Distance(d)`** is a
   Butteraugli distance: 1.0 is visually lossless, and libjxl accepts up to
   25.0. `distance_from_quality` maps a quality from 0 to 100 to one, as
   `cjxl -q` does: 100 is lossless, 90 visually lossless.
 - **Effort** goes from 1 (fastest) to 10 (smallest); libjxl's default is 7.
-- The output is a bare JPEG XL codestream. An image past codestream level 5's
-  limits (more than 268,435,456 pixels, or a side over 262,144) needs level
-  10, which libjxl writes inside a container.
+- **`EncodeOptions::progressive`** orders the file for progressive decoding,
+  as `cjxl -p` does.
 
-### Decoding
+### Animation
 
-- **Input:** a codestream or a container (`.jxl` either way).
-- **Output:** the first frame, as 8-bit pixels in the image's own colour
-  space, with the ICC profile that describes it when libjxl can give one.
-  Convert to sRGB with a colour management crate if you need to; a lossy
-  image whose original colour space only an ICC profile describes is
-  decoded into that space by libjxl's CMS.
-- The layout follows the image: gray or RGB, with alpha if it has one.
+`encode_animation` takes frames with durations and names, and an `Animation`
+with the tick rate and loop count. `decode` gives every frame, blended as
+displayed; `DecodeOptions::first_frame_only` stops at the first.
 
-Both run on libjxl's thread pool, sized to the machine. Errors are
-`jxl_codec::Error`.
+### Metadata
 
-### Not covered
+`EncodeOptions::metadata` adds Exif, XMP, JUMBF or an application's own boxes,
+optionally Brotli-compressed, and `decode` gives them back. Exif data starts at
+its TIFF header; the box's offset field is written and read for you.
 
-Higher bit depths and float pixels, other input colour spaces, animation
-beyond the first frame, metadata boxes (Exif, XMP), JPEG recompression, and
-progressive or streaming decoding. `jxl-codec-sys` exposes all of libjxl's API
-if you need them.
+### JPEG recompression
+
+`transcode_jpeg` stores an existing JPEG losslessly, typically about 20%
+smaller, keeping its Exif and XMP. The file decodes like any other, and
+`reconstruct_jpeg` gives back the original JPEG byte for byte.
+
+### Streaming
+
+A `Decoder` takes the file as its bytes arrive and reports each step:
+
+```rust
+use jxl_codec::{DecodeOptions, Decoder, Event};
+
+fn read(chunks: &[&[u8]]) -> Result<(), jxl_codec::Error> {
+    let options = DecodeOptions { progressive: true, ..DecodeOptions::default() };
+    let mut decoder = Decoder::new(&options)?;
+    let mut chunks = chunks.iter();
+    loop {
+        match decoder.next()? {
+            Event::NeedMoreInput => match chunks.next() {
+                Some(chunk) => decoder.push(chunk)?,
+                None => decoder.finish(),
+            },
+            Event::Info(info) => println!("{}×{}", info.width, info.height),
+            Event::Progress(frame) => println!("a coarser {} samples", frame.pixels.len()),
+            Event::Frame(frame) => println!("a frame of {} samples", frame.pixels.len()),
+            Event::Done => return Ok(()),
+            _ => {}
+        }
+    }
+}
+```
+
+`encode_to` writes into anything that can `Write` and `Seek`. libjxl reads the
+samples a block at a time and writes each section once it is done, so it
+needn't hold the whole image or file in memory.
 
 ## Building
 
@@ -91,8 +136,7 @@ doesn't build with MSVC's own compiler. libjxl is always built optimized,
 whatever the Rust profile, because a debug build takes minutes to encode a
 page. A clean build compiles about 200 C++ files.
 
-Checked on Windows (clang-cl 21) and Linux (GCC 14). macOS hasn't been built
-yet.
+CI builds and tests on Linux, macOS and Windows.
 
 ## libjxl
 

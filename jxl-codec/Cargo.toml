@@ -13,3 +13,7 @@ categories = ["multimedia::images", "multimedia::encoding"]
 [dependencies]
 jxl-codec-sys = { workspace = true }
 thiserror = { workspace = true }
+half = { workspace = true }
+
+[dev-dependencies]
+jpeg-encoder = "0.7"
