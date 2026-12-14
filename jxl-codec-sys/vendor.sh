@@ -29,5 +29,3 @@ cp -r "$src"/third_party/brotli/{CMakeLists.txt,LICENSE,c,docs,scripts} "$dst/th
 cp -r "$src"/third_party/highway/{CMakeLists.txt,CMakeLists.txt.in,LICENSE,LICENSE-BSD3,cmake,hwy,libhwy.pc.in,libhwy-contrib.pc.in,libhwy-test.pc.in} \
   "$dst/third_party/highway/"
 cp -r "$src"/third_party/skcms/{LICENSE,skcms.cc,skcms.h,src} "$dst/third_party/skcms/"
-
-echo "libjxl $TAG ($COMMIT)" > "$dst/VERSION"
