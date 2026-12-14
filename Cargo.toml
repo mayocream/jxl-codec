@@ -9,6 +9,7 @@ license = "MIT OR Apache-2.0"
 authors = ["Mayo Takanashi <mayo@linux.com>"]
 repository = "https://github.com/mayocream/jxl-codec"
 readme = "README.md"
+keywords = ["jpeg-xl", "jxl", "libjxl", "image", "codec"]
 
 [workspace.dependencies]
 jxl-codec-sys = { path = "jxl-codec-sys", version = "0.1.0" }

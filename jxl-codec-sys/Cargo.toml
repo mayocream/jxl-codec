@@ -9,9 +9,18 @@ license = "(MIT OR Apache-2.0) AND BSD-3-Clause AND MIT"
 authors.workspace = true
 repository.workspace = true
 readme.workspace = true
+keywords.workspace = true
+categories = ["external-ffi-bindings", "multimedia::images"]
 links = "jxl"
 build = "build.rs"
-include = ["build.rs", "wrapper.h", "src", "libjxl"]
+include = [
+    "build.rs",
+    "wrapper.h",
+    "src",
+    "libjxl",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
+]
 
 [build-dependencies]
 bindgen = { workspace = true }
