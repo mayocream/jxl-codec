@@ -154,7 +154,8 @@ impl Drop for Decoder {
     }
 }
 
-/// Encodes `image` as a bare JPEG XL codestream.
+/// Encodes `image` as a bare JPEG XL codestream, or inside a container when
+/// it is past codestream level 5's size limits.
 pub fn encode(image: &Image, options: &EncodeOptions) -> Result<Vec<u8>> {
     let channels = image.layout.channels();
     let size = (image.width as usize)
