@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: ['main']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+      fail-fast: false
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # libjxl builds with clang-cl on Windows, and MSVC's standard library
+      # rejects a Clang older than its Visual Studio's; the runner's own LLVM
+      # can lag behind it. As in rust-bindgen's CI, a fork until
+      # KyleMayes/install-llvm-action#103 merges.
+      - name: Install LLVM
+        if: runner.os == 'Windows'
+        uses: momo5502/install-llvm-action@7372aab026498959cff47c82953ba378477d4b00
+        with:
+          version: '22.1.8'
+      - name: Check formatting
+        if: runner.os == 'Linux'
+        run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
