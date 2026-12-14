@@ -1,0 +1,18 @@
+[package]
+name = "jxl-codec-sys"
+description = "libjxl, the JPEG XL reference library, built from source and linked statically"
+version.workspace = true
+edition.workspace = true
+# This crate's own code, then libjxl and skcms, highway (Apache-2.0 OR
+# BSD-3-Clause), and brotli.
+license = "(MIT OR Apache-2.0) AND BSD-3-Clause AND MIT"
+authors.workspace = true
+repository.workspace = true
+readme.workspace = true
+links = "jxl"
+build = "build.rs"
+include = ["build.rs", "wrapper.h", "src", "libjxl"]
+
+[build-dependencies]
+bindgen = { workspace = true }
+cmake = { workspace = true }

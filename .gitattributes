@@ -1,0 +1,3 @@
+* text=auto eol=lf
+# Vendored by vendor.sh, kept byte for byte.
+jxl-codec-sys/libjxl/** -text
